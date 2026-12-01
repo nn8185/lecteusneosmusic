@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NovaPlayer - Musique Sans Pub</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen flex flex-col justify-between font-sans overflow-hidden">
+
+    <!-- En-tête -->
+    <header class="h-16 border-b border-slate-800 px-6 flex items-center justify-between bg-slate-900/50 backdrop-blur">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-gradient-to-tr from-indigo-500 to-purple-500 rounded-xl flex items-center justify-center text-xl shadow-lg shadow-indigo-500/20">🎵</div>
+            <h1 class="text-xl font-bold tracking-wide text-white">Nova<span class="text-indigo-400">Player</span></h1>
+        </div>
+        <div class="flex items-center gap-4">
+            <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 px-4 py-2 rounded-xl text-sm font-medium transition flex items-center gap-2 shadow-lg shadow-indigo-600/20">
+                <span>📁 Ajouter des musiques</span>
+                <input type="file" id="local-file-input" accept="audio/*" multiple class="hidden">
+            </label>
+        </div>
+    </header>
+
+    <!-- Contenu Principal -->
+    <main class="flex-1 flex overflow-hidden">
+        <!-- Liste de lecture -->
+        <section class="w-full md:w-96 border-r border-slate-800 flex flex-col bg-slate-900/30">
+            <div class="p-4 border-b border-slate-800 flex justify-between items-center">
+                <h2 class="font-semibold text-sm uppercase tracking-wider text-slate-400">Bibliothèque</h2>
+                <span id="track-count" class="text-xs bg-slate-800 text-slate-300 px-2 py-0.5 rounded-full">0 pistes</span>
+            </div>
+            <div id="playlist" class="flex-1 overflow-y-auto divide-y divide-slate-800/50">
+                <!-- Les pistes s'afficheront ici -->
+            </div>
+        </section>
+
+        <!-- Centre visuel / Infos du morceau en cours -->
+        <section class="hidden md:flex flex-1 flex-col items-center justify-center p-8 bg-gradient-to-b from-slate-900/20 to-slate-950">
+            <div id="album-art" class="w-64 h-64 bg-slate-900 border border-slate-800 rounded-3xl shadow-2xl flex items-center justify-center text-7xl mb-8 relative overflow-hidden group">
+                💿
+                <div class="absolute inset-0 bg-indigo-600/10 opacity-0 group-hover:opacity-15 transition duration-500"></div>
+            </div>
+            <h2 id="current-title" class="text-2xl font-bold text-white mb-2 text-center">Aucune piste sélectionnée</h2>
+            <p id="current-artist" class="text-slate-400 text-sm mb-6">Choisis un morceau pour commencer l'écoute</p>
+            <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 px-4 py-2 rounded-full text-xs text-emerald-400">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> 100% Sans publicité
+            </div>
+        </section>
+    </main>
+
+    <!-- Barre de Contrôle Audio (Bas de page) -->
+    <footer class="h-24 bg-slate-900 border-t border-slate-800 px-6 flex flex-col justify-center gap-2">
+        <!-- Barre de progression -->
+        <div class="flex items-center gap-3 w-full max-w-4xl mx-auto">
+            <span id="current-time" class="text-xs text-slate-400 w-10 text-right">0:00</span>
+            <input type="range" id="progress-bar" value="0" max="100" class="flex-1 accent-indigo-500 h-1 bg-slate-800 rounded-lg cursor-pointer">
+            <span id="duration" class="text-xs text-slate-400 w-10">0:00</span>
+        </div>
+
+        <!-- Boutons de lecture -->
+        <div class="flex items-center justify-between w-full max-w-4xl mx-auto">
+            <div class="flex items-center gap-3 w-1/3">
+                <span class="text-2xl" id="footer-icon">🎵</span>
+                <div class="truncate">
+                    <p id="footer-title" class="text-sm font-semibold text-white truncate">Prêt</p>
+                    <p id="footer-artist" class="text-xs text-slate-400 truncate">NovaPlayer Audio</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <button onclick="prevTrack()" class="text-slate-400 hover:text-white transition text-lg">⏮</button>
+                <button onclick="togglePlay()" id="play-btn" class="w-12 h-12 bg-indigo-600 hover:bg-indigo-500 rounded-full flex items-center justify-center text-xl shadow-lg shadow-indigo-600/30 transition">▶</button>
+                <button onclick="nextTrack()" class="text-slate-400 hover:text-white transition text-lg">⏭</button>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 w-1/3">
+                <span class="text-sm text-slate-400">🔊</span>
+                <input type="range" id="volume-bar" min="0" max="1" step="0.01" value="0.8" class="w-24 accent-indigo-500 h-1 bg-slate-800 rounded-lg cursor-pointer">
+            </div>
+        </div>
+    </footer>
+
+    <!-- Élément audio caché -->
+    <audio id="audio-element"></audio>
+
+    <script>
+        // Liste de départ avec des pistes de démo libres de droits
+        let tracks = [
+            { title: "Lofi Study", artist: "Freesound Demo", src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3", emoji: "🎧" },
+            { title: "Ambient Space", artist: "SoundHelix", src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3", emoji: "🌌" },
+            { title: "Electronic Vibes", artist: "SynthWave", src: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-3.mp3", emoji: "⚡" }
+        ];
+
+        let currentIndex = 0;
+        const audio = document.getElementById('audio-element');
+        const playBtn = document.getElementById('play-btn');
+        const progressBar = document.getElementById('progress-bar');
+        const volumeBar = document.getElementById('volume-bar');
+        const currentTimeEl = document.getElementById('current-time');
+        const durationEl = document.getElementById('duration');
+
+        function initPlaylist() {
+            const playlistEl = document.getElementById('playlist');
+            playlistEl.innerHTML = '';
+            tracks.forEach((track, index) => {
+                const isActive = index === currentIndex;
+                playlistEl.innerHTML += `
+                    <div onclick="selectTrack(${index})" class="p-3 flex items-center justify-between cursor-pointer hover:bg-slate-800/50 transition ${isActive ? 'bg-indigo-600/10 border-l-4 border-indigo-500' : ''}">
+                        <div class="flex items-center gap-3 truncate">
+                            <span class="text-xl bg-slate-800 p-2 rounded-xl">${track.emoji || '🎵'}</span>
+                            <div class="truncate">
+                                <p class="text-sm font-medium ${isActive ? 'text-indigo-400 font-semibold' : 'text-slate-200'} truncate">${track.title}</p>
+                                <p class="text-xs text-slate-400 truncate">${track.artist}</p>
+                            </div>
+                        </div>
+                        <span class="text-xs text-slate-500">${isActive ? 'En lecture' : ''}</span>
+                    </div>
+                `;
+            });
+            document.getElementById('track-count').textContent = tracks.length + ' pistes';
+        }
+
+        function selectTrack(index) {
+            currentIndex = index;
+            loadTrack(currentIndex);
+            playAudio();
+            initPlaylist();
+        }
+
+        function loadTrack(index) {
+            const track = tracks[index];
+            audio.src = track.src;
+            document.getElementById('current-title').textContent = track.title;
+            document.getElementById('current-artist').textContent = track.artist;
+            document.getElementById('footer-title').textContent = track.title;
+            document.getElementById('footer-artist').textContent = track.artist;
+            document.getElementById('album-art').innerHTML = track.emoji || '🎵';
+        }
+
+        function playAudio() {
+            audio.play();
+            playBtn.textContent = '⏸';
+        }
+
+        function pauseAudio() {
+            audio.pause();
+            playBtn.textContent = '▶';
+        }
+
+        function togglePlay() {
+            if (audio.paused) {
+                if (!audio.src && tracks.length > 0) loadTrack(0);
+                playAudio();
+            } else {
+                pauseAudio();
+            }
+        }
+
+        function nextTrack() {
+            currentIndex = (currentIndex + 1) % tracks.length;
+            selectTrack(currentIndex);
+        }
+
+        function prevTrack() {
+            currentIndex = (currentIndex - 1 + tracks.length) % tracks.length;
+            selectTrack(currentIndex);
+        }
+
+        // Gestion de l'importation de fichiers locaux (MP3, WAV, etc.)
+        document.getElementById('local-file-input').addEventListener('change', (e) => {
+            const files = e.target.files;
+            for (let file of files) {
+                const url = URL.createObjectURL(file);
+                tracks.push({
+                    title: file.name.replace(/\.[^/.]+$/, ""),
+                    artist: "Fichiers locaux",
+                    src: url,
+                    emoji: "📁"
+                });
+            }
+            initPlaylist();
+            if (audio.paused && tracks.length === files.length) {
+                selectTrack(0);
+            }
+        });
+
+        // Mise à jour de la barre de progression
+        audio.addEventListener('timeupdate', () => {
+            if (audio.duration) {
+                progressBar.value = (audio.currentTime / audio.duration) * 100;
+                currentTimeEl.textContent = formatTime(audio.currentTime);
+                durationEl.textContent = formatTime(audio.duration);
+            }
+        });
+
+        progressBar.addEventListener('input', () => {
+            if (audio.duration) {
+                audio.currentTime = (progressBar.value / 100) * audio.duration;
+            }
+        });
+
+        volumeBar.addEventListener('input', () => {
+            audio.volume = volumeBar.value;
+        });
+
+        audio.addEventListener('ended', () => {
+            nextTrack();
+        });
+
+        function formatTime(seconds) {
+            const mins = Math.floor(seconds / 60);
+            const secs = Math.floor(seconds % 60);
+            return `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        }
+
+        // Initialisation au chargement
+        if (tracks.length > 0) {
+            loadTrack(0);
+        }
+        initPlaylist();
+    </script>
+</body>
+</html>
